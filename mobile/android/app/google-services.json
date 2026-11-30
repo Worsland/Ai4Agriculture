@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "1073681258417",
+    "firebase_url": "https://oct-stage-default-rtdb.firebaseio.com",
+    "project_id": "oct-stage",
+    "storage_bucket": "oct-stage.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1073681258417:android:5b265b51828f904f7b8f90",
+        "android_client_info": {
+          "package_name": "com.example.tpiot_mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1073681258417-6l5b058r35sdv17mdq3uj5uqm1rvfa6p.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCuzbY3yE1wYVmKHUlAIfe04vQRUduP_9g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1073681258417-6l5b058r35sdv17mdq3uj5uqm1rvfa6p.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

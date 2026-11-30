@@ -2,7 +2,7 @@
 
 Projet IoT de bout en bout : des capteurs simulés (Wokwi) mesurent l'état d'une parcelle, les données transitent par Firebase, un serveur Python entraîne des modèles d'IA, et un tableau de bord web affiche l'état du sol, l'historique et les prédictions. À terme, le système estimera le besoin en irrigation et commandera automatiquement une vanne.
 
-> **État d'avancement :** la chaîne d'acquisition, l'historique, la prédiction de température/humidité, le tableau de bord de base et la commande de vanne (côté ESP32) sont en place. Le jeu de données d'irrigation (Kaggle) est analysé et quatre algorithmes ont été comparés ; le modèle final (Gradient Boosting, 6 variables) est entraîné et la décision de la vanne est intégrée au serveur et au tableau de bord (à valider en simulation). L'historique agricole est écrit dans Firestore par le serveur et affiché par le tableau de bord, avec des règles Firestore en lecture seule (à valider avec la base réelle) ; une API en lecture seule (FastAPI) les expose. L'API peut être lancée dans Docker et GitHub Actions exécute les tests Python et valide la construction de l'image.
+> **État d'avancement :** la chaîne d'acquisition, l'historique, la prédiction de température/humidité, le tableau de bord de base et la commande de vanne (côté ESP32) sont en place. Le jeu de données d'irrigation (Kaggle) est analysé et quatre algorithmes ont été comparés ; le modèle final (Gradient Boosting, 6 variables) est entraîné et la décision de la vanne est intégrée au serveur et au tableau de bord (à valider en simulation). L'historique agricole est écrit dans Firestore par le serveur et affiché par le tableau de bord ; une API en lecture seule (FastAPI) l'expose. Une application Flutter est prévue en parallèle du tableau de bord web. Des règles Firebase par rôles sont préparées, mais ne doivent pas être déployées avant l'intégration et les tests de l'authentification sur tous les clients.
 
 ---
 
@@ -19,7 +19,7 @@ Ce projet correspond au sujet 10 : *Agriculture intelligente pour la prédiction
 
 ---
 
-## 2. Architecture (4 couches)
+## 2. Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -43,12 +43,13 @@ Ce projet correspond au sujet 10 : *Agriculture intelligente pour la prédiction
                 ▲
                 │ lecture temps réel + commandes manuelles
 ┌─────────────────────────────────────────────────────────────────┐
-│ 4. COUCHE INTERFACE (web HTML/CSS/JS)                           │
-│    Tableau de bord : mesures, courbes, historique, vanne        │
+│ 4. COUCHE INTERFACES (en parallèle)                             │
+│    Web HTML/CSS/JS : tableau de bord actuel                     │
+│    Flutter (à venir) : application mobile Android/iOS            │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-Firebase sert de point de communication central : l'ESP32, le serveur Python et le tableau de bord ne se parlent jamais directement.
+Firebase sert de point de communication central : l'ESP32, le serveur Python et les interfaces web/mobile ne se parlent jamais directement. L'application Flutter sera un client distinct, développé en parallèle ; elle ne remplace pas le tableau de bord web.
 
 ### Flux de données
 
@@ -59,6 +60,7 @@ Firebase sert de point de communication central : l'ESP32, le serveur Python et 
 5. L'ESP32 lit cette commande, positionne le servomoteur et confirme l'état réel dans `/valve/state`.
 6. Le tableau de bord écoute Firebase et se met à jour en temps réel.
 7. Le serveur Python consigne l'historique agricole dans Firestore : un événement à chaque fermeture de la vanne et un résumé journalier des mesures, fusionné toutes les 10 minutes.
+8. Les interfaces web et mobile utilisent les mêmes données Firebase, avec des droits contrôlés par l'authentification et le rôle du compte.
 
 ---
 
@@ -354,11 +356,13 @@ Limite : l'API n'a **aucune authentification** et n'écoute par défaut que sur 
 ├── diagram.json          Schéma du circuit Wokwi
 ├── platformio.ini        Configuration PlatformIO
 ├── index.html            Tableau de bord web
-├── firebase.json         Configuration Firebase Hosting et Firestore
-├── firestore.rules       Règles Firestore (lecture seule de l'historique)
+├── firebase.json         Configuration Firebase Hosting, Firestore et Realtime Database
+├── database.rules.json   Règles Realtime Database (rôles et validation des données)
+├── firestore.rules       Règles Firestore (lecture authentifiée, écriture serveur)
 ├── firestore.indexes.json Index Firestore (aucun index composite nécessaire)
 ├── .gitignore            Exclut .venv, .env, clés, modèles générés, jeux de données et rapports
 ├── .venv/                Environnement virtuel Python (non versionné)
+├── mobile/               Application Android Flutter (connexion et suivi en lecture seule)
 └── ai/
     ├── server.py         Serveur d'entraînement en continu
     ├── sensor_ai.py      Données, modèle, prédiction
@@ -394,6 +398,7 @@ Limite : l'API n'a **aucune authentification** et n'écoute par défaut que sur 
 - Une Realtime Database Firebase active, et une base Firestore créée dans le même projet
 - PlatformIO (ou Wokwi) pour l'ESP32
 - Un compte Kaggle pour télécharger le jeu de données d'irrigation
+- Flutter SDK, Android SDK et un appareil ou émulateur Android pour l’application mobile
 
 ### 6.2 Dépendances de l'ESP32
 Dans `platformio.ini`, sous la section `[env:...]` :
@@ -487,10 +492,35 @@ Historique Firestore : le message « Historique Firestore activé » doit appara
 
 ### 6.6 Lancer la simulation et le tableau de bord
 - Simulation : ouvrir le projet dans Wokwi et la démarrer. Elle doit rester active pour que les mesures arrivent.
-- Règles Firestore, à publier une première fois puis à chaque modification de `firestore.rules` : `firebase deploy --only firestore`. Tant qu'elles ne sont pas publiées, la base garde les règles choisies à sa création (mode test : ouvert pour une durée limitée) et le panneau « Historique agricole » peut afficher une erreur d'accès.
+- Les règles cibles Firestore et Realtime Database sont dans `firestore.rules` et `database.rules.json`. **Elles ne sont pas encore déployées** : `firebase.json` les référence localement, mais ne modifie pas les règles actives dans la console Firebase. Ne pas les déployer avant la migration vers Firebase Authentication : les clients actuels n'envoient pas de jeton d'authentification et seraient bloqués. Après migration et tests des rôles, les publier avec `firebase deploy --only firestore,database`.
 - Tableau de bord : ouvrir `index.html` dans un navigateur, ou le publier avec `firebase deploy --only hosting`.
 
-### 6.7 Essai de bout en bout de l'irrigation
+### 6.7 Application mobile Flutter (MVP Android)
+
+L’application Android Flutter est développée en parallèle du site web, sans le remplacer. Le MVP actuel comprend une connexion par e-mail/mot de passe, le contrôle du rôle Firebase (`viewer` ou `operator`), les mesures en temps réel, la recommandation IA, la prédiction de température/humidité et l’historique Firestore. Cette version est en lecture seule : elle ne commande pas la vanne et ne modifie pas les réglages.
+
+Prérequis : Flutter SDK, Android SDK et un appareil ou émulateur Android. Le projet Android Firebase `com.example.tpiot_mobile` est enregistré dans `oct-stage` pour le développement ; remplacer cet identifiant par l’identifiant définitif de l’application avant une diffusion.
+
+Depuis la racine du dépôt, activer le fournisseur **E-mail/Mot de passe** dans Firebase Authentication, puis lancer l’application :
+
+```powershell
+cd mobile
+flutter pub get
+flutter run
+```
+
+Les comptes doivent être créés par un administrateur et recevoir le custom claim `role` (`viewer` ou `operator`). Aucun écran d’inscription ouvert n’est fourni. Tant que les règles Firebase cibles ne sont pas déployées, le comportement des lectures dépend des règles actuellement actives dans le projet ; les erreurs d’autorisation sont affichées dans l’application.
+
+Vérifications locales :
+
+```powershell
+flutter analyze
+flutter test
+```
+
+Les commandes de vanne et les réglages de parcelle sont reportés à une étape ultérieure, après sécurisation et validation des règles sur tous les clients.
+
+### 6.8 Essai de bout en bout de l'irrigation
 
 1. Lancer le serveur (il charge `ai/models/irrigation_final.joblib`) : `python server.py`. Le message « Décision d'irrigation activée » doit apparaître. `python server.py --no-irrigation` désactive cette partie.
 2. Démarrer la simulation Wokwi et ouvrir le tableau de bord.
@@ -503,7 +533,7 @@ Historique Firestore : le message « Historique Firestore activé » doit appara
 
 Rappel : les potentiomètres de Wokwi dépassent la plage d'entraînement du modèle. Les valeurs hors plage sont bornées (`Soil_Moisture` à [8, 64,99], `Temperature_C` à [12, 42]).
 
-### 6.8 Lancer l'API
+### 6.9 Lancer l'API
 
 Dans un second terminal, avec le venv activé et le serveur IA lancé ou non (l'API est indépendante) :
 
@@ -522,7 +552,7 @@ curl "http://127.0.0.1:8000/history/daily?days=3"
 
 Sans `FIRESTORE_CREDENTIALS` dans `ai/.env`, les routes `/history/*` répondent 503 ; les autres fonctionnent.
 
-### 6.9 Lancer l'API avec Docker
+### 6.10 Lancer l'API avec Docker
 
 Docker ne lance que l'API en lecture seule ; le serveur IA qui peut commander la vanne n'est pas inclus dans le conteneur.
 
@@ -542,20 +572,23 @@ Par défaut, Firestore n'est pas configuré dans le conteneur ; les routes `/his
 
 L'API n'a pas d'authentification : le port publié est donc lié à `127.0.0.1`, et ne doit pas être exposé au réseau en modifiant cette adresse.
 
-### 6.10 Intégration continue
+### 6.11 Intégration continue
 
-GitHub Actions (`.github/workflows/ci.yml`) s'exécute sur chaque push et pull request. Il installe les dépendances de développement puis lance les tests PyTest sous Python 3.11 et 3.12 ; un job séparé vérifie que l'image Docker de l'API se construit. Aucun secret Firebase n'est requis pour ces contrôles.
+GitHub Actions (`.github/workflows/ci.yml`) s'exécute sur chaque push et pull request. Il lance les tests PyTest sous Python 3.11 et 3.12, `flutter analyze` et `flutter test` pour l’application mobile, et vérifie séparément la construction de l'image Docker de l'API. Aucun secret Firebase n'est requis pour ces contrôles.
 
 ---
 
 ## 7. Sécurité et bonnes pratiques
 
-- Les règles actuelles de la base sont ouvertes, ce qui convient à un TP mais pas à une utilisation réelle. Elles doivent être restreintes avant tout déploiement, ce qui impose d'authentifier l'ESP32, le serveur et le tableau de bord.
+- `database.rules.json` et `firestore.rules` définissent la politique cible par rôle. Les rôles `operator`, `viewer`, `device` et `server` sont des **custom claims** Firebase Authentication, attribués uniquement par un environnement de confiance utilisant le SDK Admin. Une connexion Firebase seule ne donne donc pas automatiquement des droits d'accès.
+- Les clients actuels n'étant pas encore authentifiés, ne déployer les règles cibles qu'après avoir ajouté et testé l'authentification du web et de Flutter, l'identité de l'ESP32 et l'accès sécurisé du serveur Python. Les chemins lus/écrits par l'ESP32 devront aussi être adaptés aux permissions fines (pas de lecture globale de la base ni d'écriture du nœud `/valve` entier).
+- Avant la mise en service : activer le fournisseur Firebase Authentication choisi, créer les comptes, attribuer les rôles côté serveur Admin, tester les lectures/écritures autorisées et refusées avec l'émulateur Firebase, puis déployer les règles. L'ESP32 devra écrire chaque mesure d'historique avec une clé unique (création seule) et non faire un `POST` au nœud `/history`. Ne jamais mettre une clé de compte de service dans l'application web, Flutter ou le firmware.
+- La clé API Firebase intégrée aux clients n'est pas un mécanisme d'autorisation ; ce sont les règles et les jetons d'authentification qui contrôlent les accès.
 - Ne jamais versionner `ai/.env`, une clé de compte de service Firebase ni le jeton d'API Kaggle (`kaggle.json`) : le `.gitignore` doit les exclure.
 - Ne pas versionner `ai/data/` : le fichier est volumineux et sa redistribution dépend de la licence de Kaggle. Chaque utilisateur le télécharge lui-même.
-- `firebase.json` doit n'héberger que la page web : `.venv`, `ai/` et `src/` sont exclus du déploiement, ainsi que `firestore.rules`, `firestore.indexes.json` et tout fichier `service-account*.json`.
+- `firebase.json` doit n'héberger que la page web : `.venv`, `ai/`, `mobile/` et `src/` sont exclus du déploiement, ainsi que `database.rules.json`, `firestore.rules`, `firestore.indexes.json` et tout fichier `service-account*.json`.
 - L'API (`ai/api.py`) est en lecture seule, mais sans authentification : ne pas la publier hors de la machine locale (`API_HOST=0.0.0.0`, Docker, réseau) avant d'y ajouter une authentification.
-- Les règles Firestore ferment toute écriture aux clients. La lecture de l'historique reste publique tant que le tableau de bord n'est pas authentifié.
+- Les écritures Firestore sont réservées au serveur via le SDK Admin ; les règles clients autorisent la lecture uniquement aux rôles authentifiés prévus.
 - Utiliser un environnement virtuel pour les dépendances Python.
 
 Entrées à ajouter au `.gitignore` :
@@ -586,8 +619,10 @@ kaggle.json
 | Logique de décision de la vanne (règles, garde-fous, tests) | Fait : `valve_controller.py`, 16 tests |
 | Intégration au serveur : nœuds `/weather`, `/field`, `/ai/irrigation`, commande de la vanne | Fait, à valider en simulation : `irrigation_service.py` intégré à `server.py`, 15 tests |
 | Tableau de bord : état du sol, météo simulée, vanne, recommandations | Fait, à valider en simulation : météo et réglages de parcelle saisis à la main |
+| Application mobile Flutter Android en parallèle du web | MVP en lecture seule créé : connexion, mesures, prédiction IA et historique. À tester sur appareil et avec les règles Firebase |
 | Météo simulée automatique et simulateur de sol (humidité qui remonte quand la vanne s'ouvre) | À venir (optionnel) |
-| Firestore pour l'historique agricole (événements de vanne, résumés journaliers) | Fait côté serveur, à valider avec la base réelle : `history_store.py` intégré à `server.py`, 12 tests. Panneau « Historique agricole » du tableau de bord et règles `firestore.rules` faits, à valider avec la base réelle |
+| Firestore pour l'historique agricole (événements de vanne, résumés journaliers) | Fait côté serveur, à valider avec la base réelle : `history_store.py` intégré à `server.py`, 12 tests. Panneau « Historique agricole » du tableau de bord. Règles par rôles préparées, déploiement après intégration de l'authentification |
+| Authentification et règles Firebase par rôles | Règles cibles préparées ; intégration des rôles et authentification des clients à faire avant déploiement |
 | API du serveur (FastAPI) et tests API | Fait : API en lecture seule (`api.py`, 6 routes) et 49 tests ; authentification et routes de commande non faites |
 | Tests PyTest et validation du modèle | Fait : 167 tests (vanne 16, service d'irrigation et accès REST 15, historique Firestore 12, prédiction d'irrigation 35 dont 4 qui exigent `models/irrigation_final.joblib`, prédiction température/humidité 40, API 49) |
 | Docker pour l'API en lecture seule et intégration continue GitHub | Fait : image Docker et Compose liés à `127.0.0.1`, tests Python sous 3.11/3.12 et vérification de construction de l'image dans GitHub Actions |

@@ -1,0 +1,123 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "led_1": {
+      ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'device' || auth.token.role == 'server')",
+      ".write": "auth != null && auth.token.role == 'operator'",
+      ".validate": "newData.isBoolean()"
+    },
+    "led_2": {
+      ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'device' || auth.token.role == 'server')",
+      ".write": "auth != null && auth.token.role == 'operator'",
+      ".validate": "newData.isBoolean()"
+    },
+    "sensors": {
+      ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'server')",
+      ".write": "auth != null && auth.token.role == 'device'",
+      ".validate": "newData.hasChildren(['temperature', 'humidity', 'soil_moisture', 'ph', 'light'])",
+      "temperature": {
+        ".validate": "newData.isNumber() && newData.val() >= -40 && newData.val() <= 80"
+      },
+      "humidity": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+      },
+      "soil_moisture": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+      },
+      "ph": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 14"
+      },
+      "light": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "history": {
+      ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'server')",
+      "$entry": {
+        ".write": "auth != null && auth.token.role == 'device' && !data.exists()",
+        ".validate": "newData.hasChildren(['temperature', 'humidity', 'soil_moisture', 'ph', 'light', 'timestamp'])",
+        "temperature": {
+          ".validate": "newData.isNumber() && newData.val() >= -40 && newData.val() <= 80"
+        },
+        "humidity": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "soil_moisture": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "ph": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 14"
+        },
+        "light": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "ai": {
+      ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'server')",
+      ".write": "auth != null && auth.token.role == 'server'"
+    },
+    "weather": {
+      ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'server')",
+      ".write": "auth != null && auth.token.role == 'operator'",
+      "rainfall": {
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      },
+      "wind": {
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "field": {
+      ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'server')",
+      ".write": "auth != null && auth.token.role == 'operator'",
+      "growth_stage": {
+        ".validate": "newData.val() == null || newData.val() == 'Sowing' || newData.val() == 'Vegetative' || newData.val() == 'Flowering' || newData.val() == 'Harvest'"
+      },
+      "mulching": {
+        ".validate": "newData.isBoolean()"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "valve": {
+      "mode": {
+        ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'device' || auth.token.role == 'server')",
+        ".write": "auth != null && auth.token.role == 'operator'",
+        ".validate": "newData.val() == 'auto' || newData.val() == 'manual'"
+      },
+      "command": {
+        ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'device' || auth.token.role == 'server')",
+        ".write": "auth != null && ((auth.token.role == 'operator' && root.child('valve/mode').val() == 'manual') || auth.token.role == 'server' || (auth.token.role == 'device' && newData.val() == false))",
+        ".validate": "newData.isBoolean()"
+      },
+      "state": {
+        ".read": "auth != null && (auth.token.role == 'operator' || auth.token.role == 'viewer' || auth.token.role == 'device' || auth.token.role == 'server')",
+        ".write": "auth != null && auth.token.role == 'device'",
+        ".validate": "newData.hasChildren(['open', 'angle'])",
+        "open": {
+          ".validate": "newData.isBoolean()"
+        },
+        "angle": {
+          ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 90)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

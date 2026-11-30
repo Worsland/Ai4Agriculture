@@ -6,6 +6,7 @@
       "**/.*",
       ".venv/**",
       "ai/**",
+      "mobile/**",
       "src/**",
       "**/node_modules/**",
       "*.md",
@@ -13,11 +14,15 @@
       "diagram.json",
       "firestore.rules",
       "firestore.indexes.json",
+      "database.rules.json",
       "**/service-account*.json"
     ]
   },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
+  },
+  "database": {
+    "rules": "database.rules.json"
   }
 }
